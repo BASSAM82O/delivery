@@ -131,6 +131,8 @@ function deletePage(){
 }
 Object.assign(EN,{"اكتب كلمة المرور ثم اضغط حذف الحساب":"Enter your password, then tap delete"});
 function settings(){
+ if(me.guest){setBox.textContent="";mainBox.hidden=true;const g=el("div",null,"c");g.append(btn("رجوع",closeSet,"s"),el("h2","الإعدادات"),
+  btn(lang=="ar"?"English":"العربية",()=>{lang=lang=="ar"?"en":"ar";try{localStorage.setItem("lang",lang)}catch(e){}applyLang();build();settings()},"s"),btn("تسجيل الدخول",toLogin));setBox.append(g);return}
  setBox.textContent="";mainBox.hidden=true;scrollTo(0,0);
  const c=el("div",null,"c"),old=inp("كلمة المرور الحالية","password"),mail=inp("إيميل جديد (اختياري)","email"),pw=inp("كلمة مرور جديدة (اختياري)","password");
  c.append(btn("رجوع",closeSet,"s"),el("h2","الإعدادات"),
@@ -170,14 +172,18 @@ function authView(){
   try{await fa.createUserWithEmailAndPassword(email,p.value)}catch(e){return say("الإيميل غلط أو مستخدم")}
   await db.doc("users/"+fa.currentUser.uid).set({name,email});await start()},"s"),
  btn("نسيت كلمة المرور؟",async()=>{if(!m.value.includes("@"))return say("اكتب إيميلك أول");await fa.sendPasswordResetEmail(m.value.trim());say("أرسلنا لك رابط على الإيميل")},"s"),
- btn("إظهار كلمة المرور",()=>{p.type=p.type=="password"?"text":"password"},"s"));app.append(c)
+ btn("إظهار كلمة المرور",()=>{p.type=p.type=="password"?"text":"password"},"s"),
+ btn("دخول كضيف",()=>{uid="guest";enter({name:T("ضيف"),guest:true,path:""})},"s"),
+ btn(lang=="ar"?"English":"العربية",()=>{lang=lang=="ar"?"en":"ar";try{localStorage.setItem("lang",lang)}catch(e){}applyLang();say();authView()},"s"));app.append(c)
 }
+Object.assign(EN,{"دخول كضيف":"Continue as guest","ضيف":"Guest","لازم تسجل دخول عشان تطلب":"You need to log in to order","تسجيل الدخول":"Log in","الاسم للحساب الجديد فقط":"Name is for new accounts only","اكتب إيميلك أول":"Enter your email first","أرسلنا لك رابط على الإيميل":"We emailed you a link","الإيميل غلط أو مستخدم":"Email is invalid or already used","اكتب اسم وإيميل وكلمة مرور من 6 خانات أو أكثر":"Enter name, email and a 6+ character password"});
+function toLogin(){unsubs.forEach(f=>f());unsubs=[];me=null;tab="items";authView()}
 function enter(u){
  me=u;unsubs.forEach(f=>f());unsubs=[];say();
  const watch=(q,fn)=>unsubs.push(q.onSnapshot(x=>{fn(x);draw()},()=>say("تعذر تحميل البيانات")));
  watch(db.collection("products"),x=>items=rows(x));watch(db.collection("events"),x=>events=rows(x));
  if(u.owner){let seen=new Set();watch(db.collection("orders"),x=>{orders=rows(x);const w=Object.values(orders).filter(o=>o.status=="wait"&&left(o)).map(o=>o.at);if(w.some(a=>!seen.has(a))){[0,300,600].forEach(d=>setTimeout(()=>tick(1400),d));say("{bell} وصلك طلب جديد")}seen=new Set(w)})}
- else watch(db.doc("orders/"+uid),x=>order=x.exists?x.data():null);
+ else if(!u.guest)watch(db.doc("orders/"+uid),x=>order=x.exists?x.data():null);
  build()
 }
 function logout(){unsubs.forEach(f=>f());unsubs=[];me=null;cart={};seenCart=0;tab="items";order=null;fa.signOut();authView()}
@@ -292,7 +298,7 @@ function draw(){
  if(!me.owner){const it=Object.entries(cart).filter(([id])=>items[id]).map(([id,q])=>({id,name:items[id].name,price:items[id].price,qty:q}));
   if(locBox.firstChild)locBox.firstChild.hidden=!it.length;
   if(it.length){const total=it.reduce((s,i)=>s+i.qty*i.price,0),c=el("div",null,"c");c.append(el("b","العربة"),el("div",lines({items:it})),el("div",T("المجموع")+" "+money(total)),
-   btn("أرسل الطلب",async()=>{if(order&&order.status=="wait"&&left(order))return say("عندك طلب بانتظار الموافقة");
+   btn("أرسل الطلب",async()=>{if(me.guest){toLogin();return say("لازم تسجل دخول عشان تطلب")}if(order&&order.status=="wait"&&left(order))return say("عندك طلب بانتظار الموافقة");
     const note=locDesc.value.trim();if(!note)return say("اوصف موقعك");
     await db.doc("orders/"+uid).set({note,name:me.name,acc:me.path,items:it,total,status:"wait",at:Date.now()});cart={};draw()}));cartBox.append(c)}else if(!mine())cartBox.append(el("p","العربة فاضية","m"))}
 }
